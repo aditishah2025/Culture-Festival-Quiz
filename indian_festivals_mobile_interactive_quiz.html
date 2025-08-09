@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta charset="utf-8" />
+<title>Indian Festivals — Interactive Mobile Quiz</title>
+<style>
+:root{--accent:#ffcc00;--bg:#fffdf3;--card:#ffffff}
+html,body{height:100%;margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:#111}
+.container{max-width:900px;margin:0 auto;padding:14px}
+.header{text-align:center;padding-bottom:8px}
+h1{font-size:20px;margin:6px 0}
+.lead{font-size:13px;color:#444;margin-bottom:6px}
+.card{background:var(--card);border-radius:12px;padding:12px;margin:10px 0;box-shadow:0 6px 20px rgba(15,15,15,0.03)}
+.qnum{font-weight:700;color:#1f2937}
+.qtext{margin-top:8px;font-size:15px}
+.options{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.options label{display:flex;gap:10px;align-items:center;padding:8px;border-radius:8px;background:#fbfbfb;border:1px solid #eee}
+.input-text{width:100%;padding:10px;border-radius:8px;border:1px solid #ddd}
+.controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.btn{background:var(--accent);color:#111;padding:10px 14px;border-radius:10px;text-decoration:none;border:none;font-weight:700}
+.small{font-size:13px;color:#555;text-align:center;margin-top:8px}
+.scorebox{background:#f7f7f7;border-radius:8px;padding:10px;text-align:center;margin-top:12px}
+.share-row{display:flex;gap:8px;justify-content:center;margin-top:10px}
+.footer{font-size:12px;color:#666;text-align:center;margin-top:14px;padding-bottom:30px}
+@media (prefers-color-scheme:dark){:root{--bg:#071226;--card:#041226}body{color:#e6eef8}} 
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Festivals & Culture of India — Interactive Quiz</h1>
+    <div class="lead">Mobile-friendly. Auto-score, generate a shareable result link or use your phone's share dialog.</div>
+  </div>
+
+  <!-- quiz will be rendered here -->
+  <div id="quiz-area"></div>
+
+  <div class="controls">
+    <button id="calculate" class="btn">Calculate Score</button>
+    <button id="clear" class="btn" style="background:#ddd">Clear Answers</button>
+  </div>
+
+  <div class="scorebox card" id="resultBox" style="display:none">
+    <div id="scoreText" style="font-weight:800;font-size:18px"></div>
+    <div id="percentText" style="margin-top:6px;color:#444"></div>
+    <div style="margin-top:8px">Share:</div>
+    <div class="share-row">
+      <button id="shareBtn" class="btn">Share (native)</button>
+      <button id="copyBtn" class="btn" style="background:#eee;color:#111">Copy Link</button>
+    </div>
+  </div>
+
+  <div class="small">Tip: You can edit the answer key inside the HTML if you want to change scoring or accept alternate answers.</div>
+  <div class="footer">To host publicly: upload this single HTML file to GitHub Pages / Netlify / Vercel — then share the link with participants.</div>
+</div>
+
+<script>
+// --- QUESTION DATA (lightweight extraction of questions from original file) ---
+// For quick editing: each entry q: number, type: 'mcq'|'tf'|'text'|'match', question: string, options: [..], answer: single/array
+const questions = [
+  {q:1, type:'mcq', question:'Which traditional dance form is most associated with Onam celebrations in Kerala?', options:['Kathak','Mohiniyattam','Bharatanatyam','Kathakali'], answer:'Kathakali'},
+  {q:2, type:'tf', question:'Dr. Babasaheb Ambedkar Jayanti is celebrated on 14th April every year.', answer:'true'},
+  {q:3, type:'text', question:'Fill in the blank: The ritual of immersing Lord Ganesha idols at the end of Ganesh Chaturthi is called', answer:'visarjan'},
+  {q:4, type:'match', question:'Match sweets to festivals (1→a, 2→b, 3→c, 4→d). 1.Modak 2.Sheer Khurma 3.Payasam 4.Tilgul', options:['a) Ganesh Chaturthi','b) Ramzan Eid','c) Onam','d) Makar Sankranti'], answer:['a','b','c','d']},
+  {q:5, type:'mcq', question:'What greeting is traditionally used during Eid in India?', options:['Shubh Diwali','Sat Sri Akal','Namaste','Eid Mubarak'], answer:'Eid Mubarak'},
+  {q:6, type:'mcq', question:'Which date is celebrated as Maharashtra Din?', options:['1st May','15th August','26th January','1st June'], answer:'1st May'},
+  {q:7, type:'text', question:'Guess the festival from the visual clue: (bonfire, Punjabi folk dance).', answer:'Lohri'},
+  {q:8, type:'tf', question:'Dandiya Raas is performed during Maha Ashtami.', answer:'false'},
+  {q:9, type:'text', question:'Fill in the blank: _________ Jayanti celebrates the birth of the founder of Sikhism.', answer:'Guru Nanak'},
+  {q:10, type:'mcq', question:'Which flower is commonly used in Chhath Puja offerings?', options:['Marigold','Lotus','Jasmine','Rose'], answer:'Lotus'},
+  {q:11, type:'mcq', question:'Which festival is linked with Ravana Dahan?', options:['Holi','Dussehra','Diwali','Ram Navami'], answer:'Dussehra'},
+  {q:12, type:'text', question:'Guess the dance from the image of dancers in white & gold costumes spinning with lamps in hand (Kerala).', answer:'Mohiniyattam'},
+  {q:13, type:'tf', question:'Samvatsari marks the last day of Paryushan for Jains.', answer:'true'},
+  {q:14, type:'text', question:'Fill in the blank: The oil lamp lit on Diwali is called a _________.', answer:'diya'},
+  {q:15, type:'mcq', question:'What is the main sweet of Pongal?', options:['Gulab Jamun','Payasam','Chakkara Pongal','Modak'], answer:'Chakkara Pongal'},
+  {q:16, type:'text', question:'The Sikh greeting “Sat Sri Akal” is most commonly exchanged during which festival?', answer:'Vaisakhi'},
+  {q:17, type:'text', question:'Guess the festival: Image shows children flying colourful kites in Gujarat.', answer:'Makar Sankranti'},
+  {q:18, type:'tf', question:'Ramzan Eid marks the end of Ramadan, a month of fasting.', answer:'true'},
+  {q:19, type:'text', question:'Fill in the blank: The Sun God is offered _________ during Chhath Puja.', answer:'arghya'},
+  {q:20, type:'match', question:'Match dances to states (1→c,2→a,3→b,4→d). 1.Bhangra 2.Garba 3.Lavani 4.Kathak', options:['a) Gujarat','b) Maharashtra','c) Punjab','d) Uttar Pradesh'], answer:['c','a','b','d']},
+  {q:21, type:'text', question:'Which colour dominates Holi celebrations?', answer:'multi-coloured'},
+  {q:22, type:'tf', question:'Basant Panchami is dedicated to Goddess Saraswati.', answer:'true'},
+  {q:23, type:'text', question:'Guess the festival from image of floral rangoli & lamps in Maharashtra.', answer:'Gudi Padwa'},
+  {q:24, type:'text', question:'Fill in the blank: _________ is the traditional bread served during Christmas in Goa.', answer:'bolo'},
+  {q:25, type:'text', question:'What greeting is said on Maharashtra Din?', answer:'Jai Maharashtra'},
+  {q:26, type:'mcq', question:'Which leader’s birth anniversary is on 2nd October?', options:['Bhagat Singh','Mahatma Gandhi','Sardar Patel','Subhas Chandra Bose'], answer:'Mahatma Gandhi'},
+  {q:27, type:'tf', question:'Buddha Purnima celebrates the birth, enlightenment, and death of Gautama Buddha.', answer:'true'},
+  {q:28, type:'text', question:'Guess the festival from the image of women carrying kalash on their heads in Bihar.', answer:'Chhath Puja'},
+  {q:29, type:'match', question:'Match the symbols (1→a,2→b,3→c,4→d). 1.Crescent moon 2.Lotus 3.Bow & arrow 4.Fire', options:['a) Eid','b) Chhath Puja','c) Dussehra','d) Lohri'], answer:['a','b','c','d']},
+  {q:30, type:'text', question:'Fill in the blank: _________ is the new year celebrated by Parsis.', answer:'Navroz'},
+  {q:31, type:'tf', question:'Gudi Padwa marks the start of the Marathi New Year.', answer:'true'},
+  {q:32, type:'text', question:'Which sweet is shared with the words “Tilgul ghya, god god bola”?', answer:'Tilgul'},
+  {q:33, type:'text', question:'Guess the dance form: Performed during Onam with colourful masks & elaborate costumes.', answer:'Kathakali'},
+  {q:34, type:'text', question:'What is shouted during Holika Dahan?', answer:'Holi Hai'},
+  {q:35, type:'tf', question:'Lohri and Makar Sankranti are celebrated on the same date in January.', answer:'false'},
+  {q:36, type:'text', question:'Fill in the blank: On Mahavir Jayanti, devotees often practice _________ for spiritual purification.', answer:'fasting'},
+  {q:37, type:'text', question:'Which flower is linked with Goddess Saraswati on Basant Panchami?', answer:'yellow (mustard) flowers'},
+  {q:38, type:'text', question:'Guess the festival: Image of a decorated elephant procession in Kerala.', answer:'Thrissur Pooram'},
+  {q:39, type:'mcq', question:'Which festival involves tying rakhi on brothers’ wrists?', options:['Bhai Dooj','Raksha Bandhan','Karva Chauth','Teej'], answer:'Raksha Bandhan'},
+  {q:40, type:'tf', question:'Eid-e-Milad marks the birth of Prophet Muhammad.', answer:'true'},
+  {q:41, type:'text', question:'What is the national festival on 26th January?', answer:'Republic Day'},
+  {q:42, type:'text', question:'Guess the festival from diya arrangements and Laxmi Puja.', answer:'Diwali'},
+  {q:43, type:'text', question:'Fill in the blank: The festival of colours is _________.', answer:'Holi'},
+  {q:44, type:'mcq', question:'Which state is famous for Pongal celebrations?', options:['Tamil Nadu','Punjab','West Bengal','Odisha'], answer:'Tamil Nadu'},
+  {q:45, type:'tf', question:'Mahaparinirvan Diwas is observed on the death anniversary of B.R. Ambedkar.', answer:'true'},
+  {q:46, type:'text', question:'Which month does Navroz usually fall in?', answer:'March'},
+  {q:47, type:'match', question:'Match festival to colour theme (1→Yellow,2→Multi-coloured,3→White & Green,4→Gold & Red). 1.Basant Panchami 2.Holi 3.Eid 4.Diwali', options:[], answer:['Yellow','Multi-coloured','White & Green','Gold & Red']},
+  {q:48, type:'text', question:'Fill in the blank: Gifting of _________ is common during Christmas.', answer:'gifts'},
+  {q:49, type:'tf', question:'Moharram is a month of mourning in Islam.', answer:'true'},
+  {q:50, type:'text', question:'Which instrument is key in Lavani dance?', answer:'dholki'},
+  {q:51, type:'text', question:'Guess the festival from the traditional drink "Thandai".', answer:'Holi'},
+  {q:52, type:'text', question:'Which leader’s birthday is celebrated as Chatrapati Shivaji Maharaj Jayanti?', answer:'Shivaji'},
+  {q:53, type:'text', question:'Fill in the blank: On Republic Day, the parade is held at _________ in New Delhi.', answer:'Rajpath'},
+  {q:54, type:'tf', question:'Raksha Bandhan and Bhai Dooj are the same festival.', answer:'false'},
+  {q:55, type:'match', question:'Match state to harvest festival (1→Punjab,2→Tamil Nadu,3→Maharashtra,4→Kerala). 1.Baisakhi 2.Pongal 3.Makar Sankranti 4.Onam', options:[], answer:['Punjab','Tamil Nadu','Maharashtra','Kerala']},
+  {q:56, type:'text', question:'Guess the festival: Image shows effigies of Ravana, Meghnath, and Kumbhkaran burning.', answer:'Dussehra'},
+  {q:57, type:'text', question:'Which greeting means "Victory to Truth"?', answer:'Sat Sri Akal'},
+  {q:58, type:'text', question:'Fill in the blank: Good Friday commemorates the crucifixion of _________.', answer:'Jesus Christ'},
+  {q:59, type:'tf', question:'Eid-al-Adha is also called Bakri Eid.', answer:'true'},
+  {q:60, type:'text', question:'Guess the festival from a scene of boat races with long snake boats.', answer:'Vallam Kali'},
+  {q:61, type:'text', question:'Which sweet is specially prepared for Janmashtami?', answer:'peda'},
+  {q:62, type:'mcq', question:'Which festival honours Lord Ram’s birth?', options:['Diwali','Ram Navami','Holi','Janmashtami'], answer:'Ram Navami'}
+];
+
+// --- helper functions ---
+function normalize(s){return String(s||'').trim().toLowerCase().replace(/[^a-z0-9 ]+/g,'')}
+
+// render questions
+const quizArea = document.getElementById('quiz-area');
+questions.forEach(q=>{
+  const card = document.createElement('div');card.className='card';
+  card.id = 'q-'+q.q;
+  const qnum = document.createElement('div');qnum.className='qnum';qnum.textContent = 'Q'+q.q;
+  const qtext = document.createElement('div');qtext.className='qtext';qtext.textContent = q.question;
+  card.appendChild(qnum);card.appendChild(qtext);
+  // input area
+  const inputWrapper = document.createElement('div');inputWrapper.className='options';
+  if(q.type==='mcq'){
+    q.options.forEach(opt=>{
+      const id = 'q'+q.q+'-'+opt;
+      const label = document.createElement('label');
+      const radio = document.createElement('input');radio.type='radio';radio.name='q'+q.q;radio.value=opt;
+      label.appendChild(radio);
+      const span = document.createElement('span');span.textContent = opt;label.appendChild(span);
+      inputWrapper.appendChild(label);
+    });
+  } else if(q.type==='tf'){
+    ['True','False'].forEach(opt=>{
+      const label = document.createElement('label');
+      const radio = document.createElement('input');radio.type='radio';radio.name='q'+q.q;radio.value=opt.toLowerCase();
+      label.appendChild(radio);
+      const span = document.createElement('span');span.textContent = opt;label.appendChild(span);
+      inputWrapper.appendChild(label);
+    });
+  } else if(q.type==='match'){
+    // simple comma-separated input for matches
+    const hint = document.createElement('div');hint.style.fontSize='13px';hint.style.color='#666';
+    hint.textContent = 'Enter matching letters/names separated by commas (e.g. a,b,c,d) — order for items 1,2,3,4';
+    const input = document.createElement('input');input.className='input-text';input.placeholder='e.g. a,b,c,d';input.id='q'+q.q+'-input';
+    inputWrapper.appendChild(hint);inputWrapper.appendChild(input);
+  } else { // free text
+    const input = document.createElement('input');input.className='input-text';input.placeholder='Type your answer here';input.id='q'+q.q+'-input';
+    inputWrapper.appendChild(input);
+  }
+  card.appendChild(inputWrapper);
+  quizArea.appendChild(card);
+});
+
+// scoring
+function calculateScore(){
+  let correct=0;let total=questions.length;let details=[];
+  questions.forEach(q=>{
+    const qid = 'q'+q.q;
+    let userAns='';
+    if(q.type==='mcq' || q.type==='tf'){
+      const el = document.querySelector('input[name="'+qid+'"]:checked');
+      if(el) userAns = el.value;
+    } else if(q.type==='match' || q.type==='text'){
+      const el = document.getElementById(qid+'-input');
+      if(el) userAns = el.value;
+    }
+    const normUser = normalize(userAns);
+    let isCorrect=false;
+    if(Array.isArray(q.answer)){
+      // match array or multiple answers
+      if(q.type==='match'){
+        // normalize both
+        const expected = q.answer.map(a=>normalize(a));
+        // accept letters like 'a,b,c,d' or names
+        const provided = (normUser||'').split(',').map(s=>s.trim()).filter(Boolean).map(s=>s.replace(/[^a-z0-9 ]+/g,''));
+        // if provided length matches and each element equals expected -> correct
+        if(provided.length===expected.length){
+          let all=true;for(let i=0;i<expected.length;i++){if(provided[i]!=expected[i]){all=false;break}};isCorrect=all;
+        }
+      } else {
+        // multiple acceptable answers
+        isCorrect = q.answer.map(a=>normalize(a)).includes(normUser);
+      }
+    } else {
+      // single expected
+      const expected = normalize(q.answer);
+      if(expected===normUser) isCorrect=true;
+      else {
+        // allow some fuzzy matching: startsWith or contains
+        if(expected && (normUser===''?false:expected.indexOf(normUser)!==-1 || normUser.indexOf(expected)!==-1)) isCorrect=true;
+      }
+    }
+    if(isCorrect) correct++;
+    details.push({q:q.q,correct:isCorrect,user:userAns,expected:q.answer});
+  });
+  return {correct,total,details};
+}
+
+// UI bindings
+document.getElementById('calculate').addEventListener('click',()=>{
+  const res = calculateScore();
+  const percent = Math.round((res.correct/res.total)*100);
+  document.getElementById('scoreText').textContent = `${res.correct} / ${res.total} correct`;
+  document.getElementById('percentText').textContent = `${percent}%`;
+  // show result box
+  document.getElementById('resultBox').style.display='block';
+  // update shareable link
+  const params = new URLSearchParams(window.location.search);
+  params.set('score',res.correct);
+  params.set('total',res.total);
+  // optional name param
+  const name = params.get('name') || '';
+  if(name) params.set('name',name);
+  const shareUrl = window.location.origin + window.location.pathname + '?' + params.toString();
+  document.getElementById('shareBtn').dataset.share = shareUrl;
+  document.getElementById('copyBtn').dataset.link = shareUrl;
+});
+
+// clear
+document.getElementById('clear').addEventListener('click',()=>{
+  // reset radios
+  document.querySelectorAll('input[type=radio]').forEach(r=>r.checked=false);
+  // reset text
+  document.querySelectorAll('.input-text').forEach(i=>i.value='');
+  document.getElementById('resultBox').style.display='none';
+});
+
+// native share
+const shareBtn = document.getElementById('shareBtn');
+shareBtn.addEventListener('click',async ()=>{
+  const link = shareBtn.dataset.share || window.location.href;
+  const scoreText = document.getElementById('scoreText').textContent || '';
+  try{
+    if(navigator.share){
+      await navigator.share({title:'Festivals Quiz Result',text:scoreText,url:link});
+    } else {
+      // fallback copy
+      await navigator.clipboard.writeText(scoreText + ' — ' + link);
+      alert('Result copied to clipboard. Paste to share.');
+    }
+  } catch(e){
+    alert('Share failed — copied to clipboard instead.');
+  }
+});
+
+// copy link
+document.getElementById('copyBtn').addEventListener('click',()=>{
+  const link = document.getElementById('copyBtn').dataset.link || window.location.href;
+  navigator.clipboard.writeText(link).then(()=>{
+    alert('Link copied to clipboard');
+  });
+});
+
+// If page loaded with score params, show them
+window.addEventListener('load',()=>{
+  const params = new URLSearchParams(window.location.search);
+  const score = params.get('score');const total=params.get('total');const name=params.get('name');
+  if(score && total){
+    document.getElementById('resultBox').style.display='block';
+    document.getElementById('scoreText').textContent = `${score} / ${total} (shared result)`;
+    const percent = Math.round((Number(score)/Number(total))*100);
+    document.getElementById('percentText').textContent = `${percent}%`;
+  }
+});
+</script>
+</body>
+</html>
